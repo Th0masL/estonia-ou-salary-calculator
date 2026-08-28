@@ -12,7 +12,7 @@ Everything runs in your browser — no backend, no tracking, no data leaves your
 
 You enter:
 
-- the **annual amount billed** by your OÜ (the revenue available to pay out), and
+- the **annual company funds available** after VAT and business expenses, and
 - the **share paid as salary** (the rest goes to dividends).
 
 It shows the full breakdown — employer taxes, gross/net wage, dividend tax — and your
@@ -21,8 +21,9 @@ It shows the full breakdown — employer taxes, gross/net wage, dividend tax —
 Options:
 
 - **Basic exemption** — the 2026 flat €700/mo (€8,400/yr) tax-free allowance.
-- **EE client** — adds the 24% VAT line to your invoice (pass-through, doesn't affect take-home).
-- **Pension on 100% dividends** — when salary is 0%, adds the minimum social tax + optional 6% pension.
+- **VAT illustration** — shows 24% VAT on top for a standard-rated domestic supply (actual VAT treatment depends on registration, supply type and place-of-supply rules).
+- **Minimum social tax** — applies the employment-contract minimum and can be disabled when a statutory exception applies.
+- **II-pillar rate** — supports 0%, 2%, 4% and 6% employee contribution rates.
 
 **Shareable links:** every input is captured in the page URL — use the **Copy shareable link** button to send a pre-filled calculation to someone.
 
@@ -35,11 +36,16 @@ All rates live in the `R = { ... }` object near the top of the `<script>` in
 |---|---|
 | Employer social tax | 33% |
 | Employer / employee unemployment | 0.8% / 1.6% |
-| Funded pension (II pillar) | 2% |
+| Funded pension (II pillar) | 0%, 2%, 4% or 6% |
 | Personal income tax | 22% |
 | Dividend tax (22/78 system) | 22% of gross |
 | Basic exemption | €8,400 / yr |
-| VAT (EE clients only) | 24% |
+| Standard Estonian VAT | 24% |
+
+The model assumes a regular Estonian employment contract paid evenly through the year. A
+management-board fee, cross-border social-security coverage, statutory minimum-social-tax
+exceptions, or non-resident status can produce a different result. Dividends must come from
+distributable profit and must not replace commercially appropriate remuneration for active work.
 
 ## Run locally
 

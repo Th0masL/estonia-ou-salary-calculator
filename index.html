@@ -31,13 +31,14 @@
   }
   .wrap { max-width: 980px; margin: 0 auto; padding: 28px 18px 64px; }
   header { text-align: center; margin-bottom: 26px; }
-  .flag { display:inline-flex; border-radius:6px; overflow:hidden; box-shadow: var(--shadow); margin-bottom:14px; }
-  .flag span { width: 30px; height: 20px; display:block; }
+  .flag { display:inline-flex; flex-direction:column; border-radius:6px; overflow:hidden; box-shadow: var(--shadow); margin-bottom:14px; }
+  .flag span { width: 90px; height: 7px; display:block; }
   h1 { font-size: clamp(1.5rem, 3vw, 2.1rem); margin: 4px 0 6px; letter-spacing:-.02em; }
   .sub { color: var(--muted); max-width: 640px; margin: 0 auto; font-size: .98rem; }
   .sub-caveat { max-width: 600px; margin: 13px auto 0; font-size: .84rem; line-height: 1.5; color: #7a5b00; background: #fff8e6; border: 1px solid #f3e2b0; border-radius: 10px; padding: 9px 13px; text-align: center; }
   .grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 22px; align-items: start; }
-  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .grid > * { min-width: 0; }
+  @media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; }
   .card h2 { font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 18px; font-weight: 700; }
   .field { margin-bottom: 20px; }
@@ -46,10 +47,11 @@
   label .hint { font-weight: 400; color: var(--muted); font-size: .82rem; }
   .input-eur { position: relative; }
   .input-eur::before { content: "€"; position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 600; }
-  input[type=number] {
+  input[type=number], select {
     width: 100%; padding: 11px 13px 11px 26px; font-size: 1.05rem; font-weight: 600;
     border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink);
   }
+  select { padding-left: 13px; }
   input[type=number]:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,114,206,.12); }
   #salaryPctNum { flex: none; width: 88px; padding: 10px 6px 10px 12px; text-align: center; font-size: 1.05rem; }
   .slider-row { display:flex; align-items:center; gap:14px; }
@@ -100,6 +102,7 @@
   .meta-line .rate { font-weight: 800; font-size: 1.1rem; }
   .note { background:#fff8e6; border:1px solid #f3e2b0; color:#7a5b00; font-size:.83rem; padding:10px 13px; border-radius:10px; margin-top:14px; }
   .note.info { background: rgba(0,114,206,.06); border-color: rgba(0,114,206,.2); color: var(--blue-dark); }
+  .note.error { background:#fff0f0; border-color:#f0b8bc; color:var(--neg); }
 
   /* footnote citations */
   .fn { font-size: .6rem; font-weight: 800; vertical-align: super; line-height: 0; margin-left: 1px; }
@@ -149,7 +152,7 @@
       <h2>Your numbers</h2>
 
       <div class="field">
-        <label for="bill">Annual amount billed by your OÜ <span class="hint">(revenue available to pay out, EUR / year)</span></label>
+        <label for="bill">Annual company funds available <span class="hint">(after VAT and business expenses, before your pay)</span></label>
         <div class="input-eur">
           <input type="number" id="bill" value="100000" min="0" step="1000" inputmode="decimal">
         </div>
@@ -177,16 +180,25 @@
           </span>
         </div>
         <div class="toggle">
-          <input type="checkbox" id="isEE">
-          <span class="t-text">My client is an Estonian (EE) company
-            <small>On → adds 24% VAT to the invoice. Off → e.g. a US / non-EU client, no Estonian VAT. Either way your take-home is the same.</small>
+          <input type="checkbox" id="showVat">
+          <span class="t-text">Show 24% Estonian VAT on top
+            <small>Illustration only: use for a VAT-registered OÜ making a standard-rated domestic supply. Place-of-supply and registration rules can change the result.</small>
           </span>
         </div>
-        <div class="toggle" id="pensionToggle">
-          <input type="checkbox" id="payPension" checked>
-          <span class="t-text">Self-fund pension when on 100% dividends
-            <small>Only at 0% salary. Sets aside 6% — matching what a salary would put in your II-pillar fund (your 2% + the 4% the state adds from social tax), since neither happens on dividends.</small>
+        <div class="toggle">
+          <input type="checkbox" id="socialMinimum" checked>
+          <span class="t-text">Employment-contract minimum social tax
+            <small>Applies the 2026 minimum of €292.38/month when salary is below the €886 social-tax base. Untick only if a statutory exception applies or this is not an employment contract.</small>
           </span>
+        </div>
+        <div class="field" style="margin-top:12px">
+          <label for="pensionRate">Employee II-pillar contribution <span class="hint">(check Pensionikeskus)</span></label>
+          <select id="pensionRate">
+            <option value="0">Not enrolled (0%)</option>
+            <option value="0.02" selected>2% (default)</option>
+            <option value="0.04">4%</option>
+            <option value="0.06">6%</option>
+          </select>
         </div>
       </div>
 
@@ -212,6 +224,7 @@
       </div>
 
       <p class="note info" id="divFreqNote" style="display:none"></p>
+      <p class="note error" id="budgetNote" style="display:none"></p>
 
       <div class="meta-line">
         <span>Total taxes &amp; contributions</span>
@@ -227,12 +240,11 @@
           <div><span>Income tax</span><span>22%</span></div>
           <div><span>Employer unemployment</span><span>0.8%</span></div>
           <div><span>Employee unemployment</span><span>1.6%</span></div>
-          <div><span>Funded pension (II pillar)</span><span>2%</span></div>
+          <div><span>Funded pension (II pillar)</span><span>0 / 2 / 4 / 6%</span></div>
           <div><span>Dividend tax (22/78)</span><span>22%</span></div>
           <div><span>Basic exemption</span><span>€8,400/yr</span></div>
-          <div><span>VAT (EE clients only)</span><span>24%</span></div>
-          <div><span>Min. social tax (no salary)</span><span>€292.38/mo</span></div>
-          <div><span>Self-funded pension (no salary)</span><span>6%</span></div>
+          <div><span>Standard Estonian VAT</span><span>24%</span></div>
+          <div><span>Minimum social tax base</span><span>€886/mo</span></div>
           <div><span>Working days / month</span><span>21</span></div>
           <div><span>Hours / day</span><span>8</span></div>
         </div>
@@ -252,7 +264,7 @@
       <li><b>Salary</b> — taxed like ordinary Estonian employment (the company pays social tax on top; income tax, pension and unemployment are withheld). It costs more in tax, but it builds your <b>state pension and health insurance</b>.</li>
       <li><b>Dividends</b> — your share of company profit, taxed at a flat <b>22/78</b> (~22% of the gross) at the company level. No social tax — but none of the salary-based benefits, and it can only come from actual profit.</li>
     </ul>
-    <p>The slider lets you try any split and see exactly what reaches your pocket.</p>
+    <p>The slider lets you estimate a split. It models a regular Estonian employment contract; management-board fees, cross-border social-security coverage and non-resident taxation can differ. Salary for active work should be commercially reasonable — dividends must not be used to replace pay for that work.</p>
   </section>
 
   <section class="card sources">
@@ -261,11 +273,12 @@
     <ol>
       <li id="ref1">Social tax 33%, and the 2026 minimum monthly obligation (€886 base × 33% = €292.38) — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/social-tax" target="_blank" rel="noopener">emta.ee — Social tax</a></li>
       <li id="ref2">Unemployment insurance premiums: employer 0.8%, employee 1.6% (fixed 2025–2028) — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/unemployment-insurance-premiums" target="_blank" rel="noopener">emta.ee — Unemployment insurance premiums</a></li>
-      <li id="ref3">Mandatory funded pension (II pillar): your 2% contribution, plus the 4% the state adds from social tax (6% total on a salary) — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/contributions-mandatory-funded-pension" target="_blank" rel="noopener">emta.ee — Funded pension contributions</a></li>
+      <li id="ref3">Mandatory funded pension (II pillar): the employee rate can be 2%, 4% or 6% (or 0% when not enrolled); the state adds 4% from social tax for members — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/contributions-mandatory-funded-pension" target="_blank" rel="noopener">emta.ee — Funded pension contributions</a></li>
       <li id="ref4">Basic exemption €8,400/yr (€700/mo), flat from 2026 with no income phase-out — <a href="https://www.emta.ee/en/private-client/taxes-and-payment/tax-incentives/calculation-basic-exemption" target="_blank" rel="noopener">emta.ee — Calculation of basic exemption</a></li>
-      <li id="ref5">Personal income tax 22% (the planned rise to 24% was cancelled in December 2025) — <a href="https://www.emta.ee/en/private-client/taxes-and-payment/declaration-income/tax-rates" target="_blank" rel="noopener">emta.ee — Tax rates</a></li>
+      <li id="ref5">Personal income tax is 22% in 2026 — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates" target="_blank" rel="noopener">emta.ee — Tax rates</a></li>
       <li id="ref6">Dividend / distributed-profit tax 22/78 — 22% of the gross (the reduced 14/86 rate was abolished in 2025) — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/taxation-dividends" target="_blank" rel="noopener">emta.ee — Taxation of dividends</a></li>
-      <li id="ref7">Standard VAT 24% (permanent since 1 July 2025; applies to invoices to EE clients) — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/value-added-tax" target="_blank" rel="noopener">emta.ee — Value added tax</a></li>
+      <li id="ref7">Standard VAT is 24%; whether it applies depends on VAT registration, supply type and place-of-supply rules — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/value-added-tax/taxation-services/taxation" target="_blank" rel="noopener">emta.ee — Taxation of services</a></li>
+      <li id="ref8">A shareholder doing active work must receive appropriate taxed remuneration; dividends must not replace salary — <a href="https://www.emta.ee/en/business-client/e-services-training-courses/advice/about-payment-labour-taxes" target="_blank" rel="noopener">emta.ee — About payment of labour taxes</a></li>
     </ol>
   </section>
 
@@ -289,19 +302,17 @@ const R = {
   socialTax:        0.33,   // employer, % of gross wage
   unempEmployer:    0.008,  // employer unemployment, % of gross
   unempEmployee:    0.016,  // employee unemployment, % of gross
-  pensionII:        0.02,   // funded pension (II pillar), % of gross
   incomeTax:        0.22,   // personal income tax
   dividendTax:      0.22,   // corporate tax on distributed profit (22/78 = 22% of gross)
-  vat:              0.24,   // applied to invoice only when client is EE
+  vat:              0.24,   // optional illustration for a standard-rated domestic supply
   basicExemption:   8400,   // 2026 flat annual allowance (€700/mo), no phase-out
-  socialTaxMinMo:   292.38, // 2026 monthly min social tax (health insurance) if no salary = €886 base × 33%
-  pensionNoSalary:  0.06    // pension contribution if no salary & opted in
+  socialTaxMinMo:   292.38  // 2026 monthly minimum for an employment contract, subject to exceptions
 };
 
 /* ===== elements ===== */
 const $ = id => document.getElementById(id);
 const bill = $("bill"), salaryPct = $("salaryPct"), salaryPctNum = $("salaryPctNum");
-const basicEx = $("basicEx"), isEE = $("isEE"), payPension = $("payPension"), pensionToggle = $("pensionToggle");
+const basicEx = $("basicEx"), showVat = $("showVat"), socialMinimum = $("socialMinimum"), pensionRate = $("pensionRate");
 
 const eur = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const eur1 = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -314,15 +325,29 @@ function calc() {
   const divPct  = 100 - salPct;
 
   const salaryBucket   = billV * salPct / 100;   // employer cost allocated to salary
-  const dividendBucket = billV * divPct / 100;   // profit allocated to dividends
+  let dividendBucket = billV * divPct / 100;     // profit allocated to dividends
 
   /* ----- salary side ----- */
-  const employerMult     = 1 + R.socialTax + R.unempEmployer;       // gross * this = employer cost
-  const gross            = salaryBucket / employerMult;
-  const socialTaxAmt     = gross * R.socialTax;
+  const employerMult     = 1 + R.socialTax + R.unempEmployer;
+  const regularGross     = salaryBucket / employerMult;
+  const annualSocialMin  = socialMinimum.checked && salaryBucket > 0 ? R.socialTaxMinMo * 12 : 0;
+  const regularSocialTax = regularGross * R.socialTax;
+  // When the minimum applies, solve gross from the fixed employer-cost budget.
+  // If the budget cannot even cover minimum social tax, report the shortfall below.
+  const gross            = annualSocialMin > regularSocialTax
+                             ? Math.max(0, (salaryBucket - annualSocialMin) / (1 + R.unempEmployer))
+                             : regularGross;
+  const socialTaxAmt     = Math.max(gross * R.socialTax, annualSocialMin);
   const unempEmployerAmt = gross * R.unempEmployer;
-  const pensionAmt       = gross * R.pensionII;
+  const pensionRateV     = Math.max(0, Math.min(0.06, +pensionRate.value || 0));
+  const pensionAmt       = gross * pensionRateV;
   const unempEmployeeAmt = gross * R.unempEmployee;
+  const salaryCost       = gross + socialTaxAmt + unempEmployerAmt;
+  const fundingGap       = Math.max(0, salaryCost - salaryBucket);
+
+  // A minimum-social-tax top-up consumes company funds that would otherwise be
+  // distributable; do not pretend the original percentage remains available.
+  dividendBucket = Math.max(0, billV - salaryCost);
 
   const taxableBeforeEx  = gross - pensionAmt - unempEmployeeAmt;
   const exemption        = (salaryBucket > 0 && basicEx.checked)
@@ -332,22 +357,18 @@ function calc() {
   const netSalary        = gross - pensionAmt - unempEmployeeAmt - incomeTaxAmt;
 
   /* ----- dividend side ----- */
-  const noSalary         = salaryBucket <= 0;
   const dividendGross    = dividendBucket;
   const dividendTaxAmt   = dividendGross * R.dividendTax;
-  const socialMinAmt     = noSalary ? R.socialTaxMinMo * 12 : 0;
-  const pensionNoSalAmt  = (noSalary && payPension.checked) ? dividendGross * R.pensionNoSalary : 0;
-  const netDividend      = dividendGross - dividendTaxAmt - socialMinAmt - pensionNoSalAmt;
+  const netDividend      = dividendGross - dividendTaxAmt;
 
   /* ----- totals ----- */
   const finalTakeHome    = netSalary + netDividend;
-  const totalTax         = billV - finalTakeHome;
+  const totalTax         = socialTaxAmt + unempEmployerAmt + pensionAmt + unempEmployeeAmt + incomeTaxAmt + dividendTaxAmt;
   const effRate          = billV > 0 ? totalTax / billV * 100 : 0;
 
-  return { billV, salPct, divPct, salaryBucket, dividendBucket, gross, socialTaxAmt,
-           unempEmployerAmt, pensionAmt, unempEmployeeAmt, exemption, incomeTaxAmt, netSalary,
-           noSalary, dividendGross, dividendTaxAmt, socialMinAmt, pensionNoSalAmt, netDividend,
-           finalTakeHome, totalTax, effRate };
+  return { billV, salPct, divPct, salaryBucket, salaryCost, dividendBucket, gross, socialTaxAmt,
+           unempEmployerAmt, pensionRateV, pensionAmt, unempEmployeeAmt, exemption, incomeTaxAmt, netSalary,
+           dividendGross, dividendTaxAmt, netDividend, fundingGap, finalTakeHome, totalTax, effRate };
 }
 
 function row(label, cls, yearly) {
@@ -374,14 +395,11 @@ function render() {
     hint.textContent = "100% salary — equivalent to a regular Estonian salary: your OÜ employs you and pays normal payroll taxes.";
     hint.className = "split-hint show";
   } else if (d.salPct <= 0) {
-    hint.textContent = "0% salary — living entirely on dividends: the health-insurance minimum social tax and (optionally) self-funded pension apply.";
+    hint.textContent = "0% salary — dividends alone carry no Estonian social tax, pension contribution or health-insurance entitlement. Active work may still require appropriate taxed remuneration.";
     hint.className = "split-hint show";
   } else {
     hint.className = "split-hint";
   }
-
-  // disable the pension toggle visually when it has no effect
-  pensionToggle.classList.toggle("disabled", !d.noSalary);
 
   // headline
   $("finalYear").textContent  = eur.format(d.finalTakeHome);
@@ -389,15 +407,18 @@ function render() {
 
   // breakdown rows
   let html = "";
-  html += row("OÜ amount billed", "lvl1", d.billV);
+  html += row("Company funds available", "lvl1", d.billV);
 
   // salary branch
-  html += row("Allocated to salary", "lvl2 bucket", d.salaryBucket);
+  html += row("Salary cost budget", "lvl2 bucket", d.salaryBucket);
   if (d.salaryBucket > 0) {
-    html += row("Employer social tax (33%)" + fn(1), "lvl3 deduct", d.socialTaxAmt);
+    if (d.fundingGap > 0)
+      html += row("Actual salary cost incl. minimum", "lvl3", d.salaryCost);
+    html += row("Employer social tax (33%; minimum may apply)" + fn(1), "lvl3 deduct", d.socialTaxAmt);
     html += row("Employer unemployment (0.8%)" + fn(2), "lvl3 deduct", d.unempEmployerAmt);
     html += row("Gross wage", "lvl3", d.gross);
-    html += row("Funded pension II (2%)" + fn(3), "lvl3 deduct", d.pensionAmt);
+    if (d.pensionRateV > 0)
+      html += row(`Funded pension II (${pct(d.pensionRateV * 100)})` + fn(3), "lvl3 deduct", d.pensionAmt);
     html += row("Employee unemployment (1.6%)" + fn(2), "lvl3 deduct", d.unempEmployeeAmt);
     if (d.exemption > 0)
       html += row("Basic exemption (tax-free)" + fn(4), "lvl3 credit", d.exemption);
@@ -409,15 +430,19 @@ function render() {
   html += row("Allocated to dividends", "lvl2 bucket", d.dividendBucket);
   if (d.dividendBucket > 0) {
     html += row("Dividend tax (22%)" + fn(6), "lvl3 deduct", d.dividendTaxAmt);
-    if (d.socialMinAmt > 0)
-      html += row("Min. social tax (health insurance)" + fn(1), "lvl3 deduct", d.socialMinAmt);
-    if (d.pensionNoSalAmt > 0)
-      html += row("Self-funded pension (6%)" + fn(3), "lvl3 deduct", d.pensionNoSalAmt);
     html += row("Net dividend", "lvl3 net", d.netDividend);
   }
 
   html += row("Final take-home", "lvl1 total", d.finalTakeHome);
   $("rows").innerHTML = html;
+
+  const budgetNote = $("budgetNote");
+  if (d.fundingGap > 0) {
+    budgetNote.style.display = "block";
+    budgetNote.textContent = `The selected salary budget is too small to cover the annual minimum social-tax obligation. It is short by ${eur.format(d.fundingGap)}. Increase the salary share or untick the minimum only if an exception genuinely applies.`;
+  } else {
+    budgetNote.style.display = "none";
+  }
 
   // meta
   $("effRate").textContent  = pct(d.effRate);
@@ -427,17 +452,17 @@ function render() {
   const divNote = $("divFreqNote");
   if (d.dividendBucket > 0) {
     divNote.style.display = "block";
-    divNote.textContent = "💡 Dividends are usually distributed once or twice a year, not monthly — the monthly figure is just the yearly total ÷ 12, for comparison with salary. The payout frequency doesn't change the tax (a flat 22% whenever you distribute).";
+    divNote.textContent = "💡 Dividends must be paid from distributable net or retained profit under a valid shareholder resolution. The monthly figure shown here is only the annual estimate ÷ 12; it is not a monthly dividend schedule.";
   } else {
     divNote.style.display = "none";
   }
 
   // VAT note (informational, pass-through)
   const vatNote = $("vatNote");
-  if (isEE.checked) {
+  if (showVat.checked) {
     const vat = d.billV * R.vat;
     vatNote.style.display = "block";
-    vatNote.innerHTML = `<b>EE client:</b> you invoice ${eur.format(d.billV)} + ${eur.format(vat)} VAT (24%)${fn(7)} = <b>${eur.format(d.billV + vat)}</b>. The VAT is collected and remitted to the tax office — it does not change your take-home.`;
+    vatNote.innerHTML = `<b>VAT illustration:</b> ${eur.format(d.billV)} + ${eur.format(vat)} VAT (24%)${fn(7)} = <b>${eur.format(d.billV + vat)}</b>. This applies only if the amount is a standard-rated Estonian supply by a VAT-registered business; client country alone does not determine VAT.`;
   } else {
     vatNote.style.display = "none";
   }
@@ -452,15 +477,16 @@ salaryPctNum.addEventListener("input", () => {
   let v = Math.min(100, Math.max(0, +salaryPctNum.value || 0));
   salaryPct.value = v; render();
 });
-[bill, basicEx, isEE, payPension].forEach(el => el.addEventListener("input", render));
+[bill, basicEx, showVat, socialMinimum, pensionRate].forEach(el => el.addEventListener("input", render));
 
 /* ---- shareable URL state (only non-default values are written) ---- */
 const DEFAULTS = {
   bill: Math.max(0, +bill.value || 0),
   salary: Math.min(100, Math.max(0, +salaryPct.value || 0)),
   exemption: basicEx.checked,
-  ee: isEE.checked,
-  pension: payPension.checked
+  vat: showVat.checked,
+  socialMinimum: socialMinimum.checked,
+  pensionRate: pensionRate.value
 };
 function buildParams() {
   const p = new URLSearchParams();
@@ -469,8 +495,9 @@ function buildParams() {
   if (bv !== DEFAULTS.bill) p.set("bill", String(bv));
   if (sv !== DEFAULTS.salary) p.set("salary", String(sv));
   if (basicEx.checked !== DEFAULTS.exemption) p.set("exemption", basicEx.checked ? "1" : "0");
-  if (isEE.checked !== DEFAULTS.ee) p.set("ee", isEE.checked ? "1" : "0");
-  if (payPension.checked !== DEFAULTS.pension) p.set("pension", payPension.checked ? "1" : "0");
+  if (showVat.checked !== DEFAULTS.vat) p.set("vat", showVat.checked ? "1" : "0");
+  if (socialMinimum.checked !== DEFAULTS.socialMinimum) p.set("social_min", socialMinimum.checked ? "1" : "0");
+  if (pensionRate.value !== DEFAULTS.pensionRate) p.set("pension_rate", pensionRate.value);
   return p.toString();
 }
 function shareURL() {
@@ -486,7 +513,12 @@ function readURL() {
     if (isFinite(s)) { s = Math.min(100, Math.max(0, s)); salaryPct.value = s; salaryPctNum.value = s; }
   }
   const setBool = (k, el) => { if (p.has(k)) el.checked = p.get(k) === "1"; };
-  setBool("exemption", basicEx); setBool("ee", isEE); setBool("pension", payPension);
+  setBool("exemption", basicEx);
+  // Accept the old `ee` link parameter for backwards compatibility.
+  if (p.has("vat")) setBool("vat", showVat); else setBool("ee", showVat);
+  setBool("social_min", socialMinimum);
+  if (p.has("pension_rate") && ["0", "0.02", "0.04", "0.06"].includes(p.get("pension_rate")))
+    pensionRate.value = p.get("pension_rate");
 }
 
 const shareBtn = $("shareBtn");
