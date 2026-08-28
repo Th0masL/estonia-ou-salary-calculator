@@ -29,11 +29,10 @@ jobs:
 
       # "Build": this is a single static file, so we just gather what should be
       # published into _site/ (keeps README, .gitignore, .git etc. out of the site).
-      # If you add CSS/JS/images later, copy them here too (e.g. cp -r assets _site/).
       - name: Assemble site
         run: |
           mkdir -p _site
-          cp index.html _site/
+          cp index.html tokens.css _site/
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
