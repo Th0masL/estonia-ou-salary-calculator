@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#f6f8fb">
 <title>Estonian OÜ Salary Calculator</title>
-<meta name="description" content="Calculate your take-home pay from an Estonian OÜ using a mix of monthly salary and dividends. 2026 tax rates. All calculation runs in your browser.">
+<meta name="description" content="Calculate your take-home pay from an Estonian OÜ using a mix of monthly salary and dividends. 2025–2027 tax rates. All calculation runs in your browser.">
 <script>
   (() => {
     const root = document.documentElement;
@@ -125,7 +125,12 @@
   tr.net .num { color: var(--color-success); }
   tr.total td { border-top: 2px solid var(--color-border-strong); font-weight: 800; font-size: 1rem; }
   tr.deduct td:first-child::before { content:"− "; color: var(--color-danger); }
-  tr.credit td:first-child::before { content:"+ "; color: var(--color-success); }
+  [hidden] { display:none !important; }
+  .comparison { table-layout:fixed; margin-top:14px; }
+  .comparison :is(th,td) { overflow-wrap:anywhere; padding:8px 3px; vertical-align:top; }
+  .comparison td:not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; }
+  .comparison tr:last-child { font-weight:700; }
+  #yearDelta, #pinHint { font-size:.84rem; line-height:1.5; color:var(--color-text-muted); }
   .meta-line { display:flex; justify-content:space-between; align-items:baseline; gap:16px; margin-top:18px; padding-top:16px; border-top:1px solid var(--color-border); font-size:.86rem; }
   .meta-line > span:last-child { text-align:right; white-space:nowrap; }
   .meta-line .rate { font-weight: 800; font-size: 1.1rem; }
@@ -187,11 +192,19 @@
     .card h2 { margin-bottom:20px; }
     .headline .big { font-size:2.65rem; }
     .table-hint { display:block; }
-    table { min-width:660px; table-layout:fixed; }
-    th:first-child, td:first-child { position:sticky; left:0; z-index:1; width:210px; max-width:210px; padding-right:14px; background:var(--color-surface); box-shadow:8px 0 10px -12px var(--color-text); }
-    th:not(:first-child), td:not(:first-child) { width:112px; }
-    th:first-child { z-index:2; }
-    tr.net td:first-child { background:var(--color-success-soft); }
+    #breakdown { table-layout:fixed; }
+    #breakdown :is(td,th) { overflow-wrap:anywhere; white-space:normal; }
+    #breakdown :first-child:is(td,th) { width:57%; }
+    #breakdown[data-period="year"] tr > :nth-child(n+3),
+    #breakdown[data-period="month"] tr > :not(:first-child,:nth-child(3)),
+    #breakdown[data-period="day"] tr > :not(:first-child,:nth-child(4)),
+    #breakdown[data-period="hour"] tr > :not(:first-child,:nth-child(5)) { display:none; }
+    td.num { padding:8px 4px; }
+    tr.net td.num { border-radius:0 var(--radius-sm) var(--radius-sm) 0; }
+    tr.lvl2 td:first-child { padding-left:6px; }
+    tr.lvl3 td:first-child, tr.net td:first-child { padding-left:12px; }
+    .comparison { font-size:.8rem; }
+    .headline .big { overflow-wrap:anywhere; }
     .meta-line { align-items:flex-start; flex-direction:column; gap:5px; }
     .meta-line > span:last-child { text-align:left; }
     .rates-grid { grid-template-columns:1fr; }
@@ -211,7 +224,7 @@
         <span class="flag" aria-hidden="true"><span style="background:var(--product-accent)"></span><span style="background:#111"></span><span style="background:#fff"></span></span>
         <h1>Estonian OÜ Salary Calculator</h1>
       </div>
-      <p class="sub">An <b>Estonian OÜ</b> is a private limited company you can run from Estonia, or remotely from abroad via <b>e-Residency</b>. If you own one and also work in it, you can pay yourself with <b>salary</b>, <b>dividends</b>, or a mix — each taxed differently. This tool shows your <b>Estonian</b> take-home for any split, using 2026 rates, computed entirely in your browser.</p>
+      <p class="sub">An <b>Estonian OÜ</b> is a private limited company you can run from Estonia, or remotely from abroad via <b>e-Residency</b>. If you own one and also work in it, you can pay yourself with <b>salary</b>, <b>dividends</b>, or a mix — each taxed differently. This tool shows your <b>Estonian</b> take-home for any split, using the selected payment year’s rates, computed entirely in your browser.</p>
     </div>
     <div class="header-tools">
       <div class="theme-control" role="group" aria-label="Color theme">
@@ -227,16 +240,39 @@
     <!-- INPUTS -->
     <section class="card" aria-labelledby="inputs-heading">
       <h2 id="inputs-heading">Your numbers</h2>
+      <div class="field">
+        <label for="year">Payment year</label>
+        <select id="year"><option>2025</option><option>2026</option><option selected>2027</option></select>
+      </div>
 
       <div class="field">
-        <label for="bill">Annual company funds available <span class="hint">After VAT and business expenses, before your pay</span></label>
+        <label for="bill">Annual revenue <span class="hint">Excluding VAT, before expenses and your pay</span></label>
         <div class="input-eur">
-          <input type="number" id="bill" value="100000" min="0" step="1000" inputmode="decimal">
+          <input type="number" id="bill" value="100000" min="0" max="999999999999" step="0.01" inputmode="decimal">
         </div>
       </div>
 
       <div class="field">
-        <label for="salaryPct">Share paid as monthly salary</label>
+        <label for="expenses">Annual operating expenses <span class="hint">Exclude your payroll and recoverable VAT</span></label>
+        <div class="input-eur">
+          <input type="number" id="expenses" value="0" min="0" max="999999999999" step="0.01" inputmode="decimal">
+        </div>
+      </div>
+      <div class="field">
+        <label for="mode">Set salary by</label>
+        <select id="mode">
+          <option value="percent">Share of available funds</option>
+          <option value="gross">Monthly gross wage</option>
+        </select>
+      </div>
+      <div class="field" id="grossField" hidden>
+        <label for="grossInput">Monthly gross wage <span class="hint">Remaining funds go to dividends</span></label>
+        <div class="input-eur">
+          <input type="number" id="grossInput" min="0" max="999999999999" step="0.01" inputmode="decimal">
+        </div>
+      </div>
+      <div class="field" id="shareField">
+        <label for="salaryPct">Share of funds for salary and employer taxes</label>
         <div class="slider-row">
           <input type="range" id="salaryPct" min="0" max="100" value="100" step="1" aria-describedby="splitHint">
           <span class="pct-input"><input type="number" id="salaryPctNum" value="100" min="0" max="100" step="1" aria-label="Salary share percentage" aria-describedby="splitHint"></span>
@@ -245,27 +281,27 @@
           <span class="pill sal">Salary <b id="salShare">100%</b></span>
           <span class="pill div">Dividends <b id="divShare">0%</b></span>
         </div>
-        <p class="split-hint" id="splitHint"></p>
       </div>
+      <p class="split-hint" id="splitHint"></p>
 
       <fieldset class="options">
         <legend>Options</legend>
         <label class="toggle" for="basicEx">
           <input type="checkbox" id="basicEx" checked>
-          <span class="t-text">Apply basic exemption (€700/mo)
-            <small>2026 tax-free allowance, €8,400/yr. Untick if claimed at another employer.</small>
+          <span class="t-text">Apply basic exemption
+            <small><span id="exemptionHint"></span> Untick if claimed at another employer.</small>
           </span>
         </label>
         <label class="toggle" for="showVat">
           <input type="checkbox" id="showVat">
-          <span class="t-text">Show 24% Estonian VAT on top
+          <span class="t-text">Show standard Estonian VAT on top
             <small>Illustration only: use for a VAT-registered OÜ making a standard-rated domestic supply. Place-of-supply and registration rules can change the result.</small>
           </span>
         </label>
         <label class="toggle" for="socialMinimum">
           <input type="checkbox" id="socialMinimum" checked>
           <span class="t-text">Employment-contract minimum social tax
-            <small>Applies the 2026 minimum of €292.38/month when salary is below the €886 social-tax base. Untick only if a statutory exception applies or this is not an employment contract.</small>
+            <small><span id="minimumHint"></span> Untick only if a statutory exception applies or this is not an employment contract.</small>
           </span>
         </label>
         <div class="field pension-field">
@@ -279,7 +315,7 @@
         </div>
       </fieldset>
 
-      <button type="button" id="shareBtn" class="share-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span id="shareText">Copy shareable link</span></button>
+      <button type="button" id="shareBtn" class="share-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span id="shareText" aria-live="polite">Copy shareable link</span></button>
     </section>
 
     <!-- RESULTS -->
@@ -291,9 +327,14 @@
         <div class="mo">≈ <b id="finalMonth">€0</b> / month</div>
       </div>
 
-      <p class="table-hint" id="tableHint">Swipe horizontally to see day and hour values.</p>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Take-home breakdown" aria-describedby="tableHint">
-        <table>
+      <label class="table-hint" for="period">Show breakdown per
+        <select id="period">
+          <option value="year">Year</option><option value="month">Month</option>
+          <option value="day">Day</option><option value="hour">Hour</option>
+        </select>
+      </label>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Take-home breakdown">
+        <table id="breakdown" data-period="year">
           <thead>
             <tr><th>Breakdown</th><th>Year</th><th>Month</th><th>Day</th><th>Hour</th></tr>
           </thead>
@@ -302,6 +343,7 @@
       </div>
 
       <p class="note info" id="divFreqNote" role="status" style="display:none"></p>
+      <p class="note" id="wageNote" style="display:none"></p>
       <p class="note error" id="budgetNote" role="alert" style="display:none"></p>
 
       <div class="meta-line">
@@ -311,8 +353,19 @@
 
       <div class="note info" id="vatNote" role="status" style="display:none"></div>
 
+      <details class="rates" open>
+        <summary>Compare annual take-home</summary>
+        <p id="yearDelta"></p>
+        <button type="button" class="share-btn" id="pin">Pin current scenario</button>
+        <p id="pinHint">Pin a result, then change your inputs to compare. Shared links include only the current inputs.</p>
+        <table class="comparison" id="comparison" hidden>
+          <thead><tr><th>Annual</th><th>Pinned</th><th>Current</th></tr></thead>
+          <tbody id="compareRows"></tbody>
+        </table>
+      </details>
+
       <details class="rates">
-        <summary>Assumptions &amp; 2026 tax rates</summary>
+        <summary><span>Assumptions &amp; <span id="rateYear"></span> tax rates</span></summary>
         <div class="rates-grid">
           <div><span>Employer social tax</span><span>33%</span></div>
           <div><span>Income tax</span><span>22%</span></div>
@@ -320,9 +373,9 @@
           <div><span>Employee unemployment</span><span>1.6%</span></div>
           <div><span>Funded pension (II pillar)</span><span>0 / 2 / 4 / 6%</span></div>
           <div><span>Dividend tax (22/78)</span><span>22%</span></div>
-          <div><span>Basic exemption</span><span>€8,400/yr</span></div>
-          <div><span>Standard Estonian VAT</span><span>24%</span></div>
-          <div><span>Minimum social tax base</span><span>€886/mo</span></div>
+          <div><span>Basic exemption</span><span id="exemptionRate"></span></div>
+          <div><span>Standard Estonian VAT</span><span id="vatRate"></span></div>
+          <div><span>Minimum social tax base</span><span id="socialBase"></span></div>
           <div><span>Working days / month</span><span>21</span></div>
           <div><span>Hours / day</span><span>8</span></div>
         </div>
@@ -342,26 +395,28 @@
       <li><b>Salary</b> — taxed like ordinary Estonian employment (the company pays social tax on top; income tax, pension and unemployment are withheld). It costs more in tax, but it builds your <b>state pension and health insurance</b>.</li>
       <li><b>Dividends</b> — your share of company profit, taxed at a flat <b>22/78</b> (~22% of the gross) at the company level. No social tax — but none of the salary-based benefits, and it can only come from actual profit.</li>
     </ul>
-    <p>The slider lets you estimate a split. It models a regular Estonian employment contract; management-board fees, cross-border social-security coverage and non-resident taxation can differ. Salary for active work should be commercially reasonable — dividends must not be used to replace pay for that work.</p>
+    <p>Choose a salary cost percentage or enter a monthly gross wage to estimate a split. It models a regular Estonian employment contract; management-board fees, cross-border social-security coverage and non-resident taxation can differ. Salary for active work should be commercially reasonable — dividends must not be used to replace pay for that work.</p>
   </section>
 
   <section class="card sources">
     <h2>Sources &amp; references</h2>
-    <p class="lead">All rates are for 2026, primarily from the Estonian Tax and Customs Board (EMTA). The superscript numbers in the breakdown link to these sources.</p>
+    <p class="lead">See the Estonian Tax and Customs Board (EMTA) <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates">2025 rates</a> and <a href="https://emta.ee/eraklient/maksud-ja-tasumine/tulu-deklareerimine/maksumaarad">2026 and 2027 tax rates</a>. The superscript numbers in the breakdown link to these sources.</p>
     <ol>
-      <li id="ref1">Social tax 33%, and the 2026 minimum monthly obligation (€886 base × 33% = €292.38) — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/social-tax" target="_blank" rel="noopener">emta.ee — Social tax</a></li>
+      <li id="ref1">Social tax 33%, and monthly minimum of €270.60 in 2025, €292.38 in 2026 or €312.18 in 2027 — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/social-tax" target="_blank" rel="noopener">emta.ee — Social tax</a></li>
       <li id="ref2">Unemployment insurance premiums: employer 0.8%, employee 1.6% (fixed 2025–2028) — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/unemployment-insurance-premiums" target="_blank" rel="noopener">emta.ee — Unemployment insurance premiums</a></li>
       <li id="ref3">Mandatory funded pension (II pillar): the employee rate can be 2%, 4% or 6% (or 0% when not enrolled); the state adds 4% from social tax for members — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/contributions-mandatory-funded-pension" target="_blank" rel="noopener">emta.ee — Funded pension contributions</a></li>
-      <li id="ref4">Basic exemption €8,400/yr (€700/mo), flat from 2026 with no income phase-out — <a href="https://www.emta.ee/en/private-client/taxes-and-payment/tax-incentives/calculation-basic-exemption" target="_blank" rel="noopener">emta.ee — Calculation of basic exemption</a></li>
-      <li id="ref5">Personal income tax is 22% in 2026 — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates" target="_blank" rel="noopener">emta.ee — Tax rates</a></li>
+      <li id="ref4">Basic exemption up to €7,848 in 2025, then a flat €8,400/yr from 2026 — <a href="https://www.emta.ee/en/private-client/taxes-and-payment/tax-incentives/calculation-basic-exemption" target="_blank" rel="noopener">emta.ee — Calculation of basic exemption</a></li>
+      <li id="ref5">Personal income tax is 22% in 2025–2027 — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/tax-rates" target="_blank" rel="noopener">emta.ee — Tax rates</a></li>
       <li id="ref6">Dividend / distributed-profit tax 22/78 — 22% of the gross (the reduced 14/86 rate was abolished in 2025) — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/income-and-social-taxes/taxation-dividends" target="_blank" rel="noopener">emta.ee — Taxation of dividends</a></li>
-      <li id="ref7">Standard VAT is 24%; whether it applies depends on VAT registration, supply type and place-of-supply rules — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/value-added-tax/taxation-services/taxation" target="_blank" rel="noopener">emta.ee — Taxation of services</a></li>
+      <li id="ref7"><a href="https://www.emta.ee/en/business-client/taxes-and-payment/value-added-tax/vat-rates-and-supply-exempt-tax/standard-vat-rate">Standard VAT</a> rose from 22% to 24% on 1 July 2025. Whether it applies depends on VAT registration, supply type and place-of-supply rules — <a href="https://www.emta.ee/en/business-client/taxes-and-payment/value-added-tax/taxation-services/taxation" target="_blank" rel="noopener">emta.ee — Taxation of services</a></li>
       <li id="ref8">A shareholder doing active work must receive appropriate taxed remuneration; dividends must not replace salary — <a href="https://www.emta.ee/en/business-client/e-services-training-courses/advice/about-payment-labour-taxes" target="_blank" rel="noopener">emta.ee — About payment of labour taxes</a></li>
+      <li id="ref9">2027 full-time wage agreement — <a href="https://employers.ee/2027-aasta-alampalk-on-997-eurot/">Estonian Employers’ Confederation</a>. The <a href="https://www.emta.ee/uudised/maksumuudatused-2027-aastal">2027 social tax base</a> is separate.</li>
+      <li id="ref10"><a href="https://www.riigiteataja.ee/akt/121122024026">2025 minimum wage regulation</a> — €886/month for full-time work.</li>
     </ol>
   </section>
 
   <footer>
-    Estimates based on Estonian tax rules effective 2026. The funded pension (II pillar) is withheld from your salary — it lowers your take-home cash here, but it's your own retirement savings, not a tax.<br>
+    Estimates based on Estonian tax rules for the selected payment year. The funded pension (II pillar) is withheld from your salary — it lowers your take-home cash here, but it's your own retirement savings, not a tax.<br>
     Not tax advice — verify with the <a href="https://www.emta.ee/en" target="_blank" rel="noopener">Estonian Tax and Customs Board</a> or your accountant.
     <span class="repo-link">
       <a href="https://github.com/Th0masL/estonia-ou-salary-calculator" target="_blank" rel="noopener">
@@ -376,7 +431,7 @@
 (() => {
   const root = document.documentElement;
   const themeMeta = document.querySelector('meta[name="theme-color"]');
-  const themeButtons = [...document.querySelectorAll("[data-theme-choice]")];
+  const themeButtons = [...document.querySelectorAll("button[data-theme-choice]")];
   const media = window.matchMedia("(prefers-color-scheme: dark)");
   const storageKey = "nordic-utility-theme";
 
@@ -418,16 +473,16 @@
 <script>
 "use strict";
 
-/* ===== 2026 Estonian rates — edit here to update yearly ===== */
+const year = document.getElementById("year");
+const socialBases = { 2025: 820, 2026: 886, 2027: 946 };
+const fullTimeWages = { 2025: 886, 2026: 946, 2027: 997 };
+/* Rates common to all payment years */
 const R = {
   socialTax:        0.33,   // employer, % of gross wage
   unempEmployer:    0.008,  // employer unemployment, % of gross
   unempEmployee:    0.016,  // employee unemployment, % of gross
   incomeTax:        0.22,   // personal income tax
-  dividendTax:      0.22,   // corporate tax on distributed profit (22/78 = 22% of gross)
-  vat:              0.24,   // optional illustration for a standard-rated domestic supply
-  basicExemption:   8400,   // 2026 flat annual allowance (€700/mo), no phase-out
-  socialTaxMinMo:   292.38  // 2026 monthly minimum for an employment contract, subject to exceptions
+  dividendTax:      0.22    // corporate tax on distributed profit (22/78 of net)
 };
 
 /* ===== elements ===== */
@@ -440,56 +495,92 @@ const eur1 = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR"
 const pct = n => (n).toLocaleString("en-IE", { maximumFractionDigits: 1 }) + "%";
 const fn = n => `<sup class="fn"><a href="#ref${n}" title="See source ${n}">${n}</a></sup>`;
 
-function calc() {
-  const billV   = Math.max(0, +bill.value || 0);
-  const salPct  = Math.min(100, Math.max(0, +salaryPct.value || 0));
-  const divPct  = 100 - salPct;
+const cents = value => Math.round(value * 100);
+const money = new Intl.NumberFormat("en-IE", { style:"currency", currency:"EUR" });
+const mode = $("mode"), grossInput = $("grossInput"), expenses = $("expenses");
+function amount(input) {
+  return cents(Math.min(+bill.max, Math.max(0, +input.value || 0))) / 100;
+}
 
-  const salaryBucket   = billV * salPct / 100;   // employer cost allocated to salary
-  let dividendBucket = billV * divPct / 100;     // profit allocated to dividends
+// Both entry modes use the same annual employer cost, rounded once to cents.
+function payrollCents(gross, minimumTax) {
+  return cents(gross * (1 + R.unempEmployer) + Math.max(gross * R.socialTax, minimumTax));
+}
 
-  /* ----- salary side ----- */
-  const employerMult     = 1 + R.socialTax + R.unempEmployer;
-  const regularGross     = salaryBucket / employerMult;
-  const annualSocialMin  = socialMinimum.checked && salaryBucket > 0 ? R.socialTaxMinMo * 12 : 0;
-  const regularSocialTax = regularGross * R.socialTax;
-  // When the minimum applies, solve gross from the fixed employer-cost budget.
-  // If the budget cannot even cover minimum social tax, report the shortfall below.
-  const gross            = annualSocialMin > regularSocialTax
-                             ? Math.max(0, (salaryBucket - annualSocialMin) / (1 + R.unempEmployer))
-                             : regularGross;
-  const socialTaxAmt     = Math.max(gross * R.socialTax, annualSocialMin);
+function calc(paymentYear = year.value, fixed = mode.value === "gross") {
+  const revenue = amount(bill);
+  const costs = amount(expenses);
+  const funds = cents(revenue) - cents(costs);
+  const billV = funds / 100;
+  const monthly = +grossInput.value;
+  if (fixed && (grossInput.value === "" || monthly !== amount(grossInput))) {
+    return { salPct:0, divPct:0, invalidGross:true,
+      error:"Enter a monthly gross wage from €0 to €999,999,999,999 in whole cents. Enter zero for dividends only." };
+  }
+  const requested = fixed ? cents(monthly) * 12 / 100 : 0;
+  const share = Math.min(100, Math.max(0, +salaryPct.value || 0));
+  const minimum = socialMinimum.checked ? cents(socialBases[paymentYear] * R.socialTax) * 12 : 0;
+  const minimumTax = (fixed ? requested : funds && share) ? minimum / 100 : 0;
+  const employerMult = 1 + R.socialTax + R.unempEmployer;
+  const payroll = fixed
+    ? payrollCents(requested, minimumTax)
+    : Math.round(Math.max(0, funds) * share / 100);
+  const salPct = fixed ? (funds > 0 ? payroll / funds * 100 : 0) : share;
+  const divPct = 100 - salPct;
+  const salaryBucket = payroll / 100;
+  const dividendBucket = (funds - payroll) / 100;
+  const inputs = { revenue, costs, billV, salPct, divPct, salaryBucket, dividendBucket };
+  if (funds < 0) {
+    return { ...inputs, fundingGap:-dividendBucket, error:payroll
+      ? "Operating expenses exceed revenue. The shortfall includes the gross wage and employer taxes."
+      : "Operating expenses exceed revenue." };
+  }
+  if (payroll > funds) return { ...inputs, fundingGap:-dividendBucket, error:"The gross wage and employer taxes exceed available funds." };
+  // Allow at least one cent of gross pay in each of twelve months.
+  const floor = payrollCents(0.12, minimumTax);
+  if (!fixed && funds && share && payroll < floor) {
+    return { ...inputs, fundingGap:(floor - payroll) / 100, error:"Increase the salary allocation to cover employer taxes and at least €0.01 gross per month." };
+  }
+
+  const estimated = Math.min(salaryBucket / employerMult,
+    (salaryBucket - minimumTax) / (1 + R.unempEmployer));
+  // Recover exact monthly wages when the inverse calculation loses a fraction of a cent.
+  const monthlyCents = cents(estimated / 12);
+  const roundedGross = monthlyCents * 12 / 100;
+  const roundedCost = payrollCents(roundedGross, minimumTax);
+  const gross = fixed ? requested : roundedCost === payroll ? roundedGross : estimated;
+  const affordableMonthly = (roundedCost > payroll ? monthlyCents - 1 : monthlyCents) / 100;
+  const socialTaxAmt     = Math.max(gross * R.socialTax, minimumTax);
   const unempEmployerAmt = gross * R.unempEmployer;
   const pensionRateV     = Math.max(0, Math.min(0.06, +pensionRate.value || 0));
   const pensionAmt       = gross * pensionRateV;
   const unempEmployeeAmt = gross * R.unempEmployee;
-  const salaryCost       = gross + socialTaxAmt + unempEmployerAmt;
-  const fundingGap       = Math.max(0, salaryCost - salaryBucket);
-
-  // A minimum-social-tax top-up consumes company funds that would otherwise be
-  // distributable; do not pretend the original percentage remains available.
-  dividendBucket = Math.max(0, billV - salaryCost);
-
-  const taxableBeforeEx  = gross - pensionAmt - unempEmployeeAmt;
-  const exemption        = (salaryBucket > 0 && basicEx.checked)
-                             ? Math.min(R.basicExemption, Math.max(0, taxableBeforeEx))
-                             : 0;
-  const incomeTaxAmt     = Math.max(0, taxableBeforeEx - exemption) * R.incomeTax;
-  const netSalary        = gross - pensionAmt - unempEmployeeAmt - incomeTaxAmt;
 
   /* ----- dividend side ----- */
   const dividendGross    = dividendBucket;
   const dividendTaxAmt   = dividendGross * R.dividendTax;
   const netDividend      = dividendGross - dividendTaxAmt;
 
+  // Estimate final annual liability, including dividends received in the same year.
+  const annualIncome = gross + netDividend;
+  const allowance = paymentYear === "2025"
+    ? 7848 * Math.min(1, Math.max(0, (25200 - annualIncome) / 10800))
+    : 8400;
+  const taxableBeforeEx = gross - pensionAmt - unempEmployeeAmt;
+  const exemption = basicEx.checked ? Math.min(allowance, taxableBeforeEx) : 0;
+  const incomeTaxAmt = (taxableBeforeEx - exemption) * R.incomeTax;
+  const netSalary = taxableBeforeEx - incomeTaxAmt;
+
   /* ----- totals ----- */
   const finalTakeHome    = netSalary + netDividend;
-  const totalTax         = socialTaxAmt + unempEmployerAmt + pensionAmt + unempEmployeeAmt + incomeTaxAmt + dividendTaxAmt;
+  const statePension = pensionRateV ? gross * 0.04 : 0;
+  // Include any fractional-cent employer cost rounding in the payroll budget.
+  const totalTax = salaryBucket - netSalary + dividendTaxAmt;
   const effRate          = billV > 0 ? totalTax / billV * 100 : 0;
 
-  return { billV, salPct, divPct, salaryBucket, salaryCost, dividendBucket, gross, socialTaxAmt,
+  return { ...inputs, gross, affordableMonthly, socialTaxAmt, statePension,
            unempEmployerAmt, pensionRateV, pensionAmt, unempEmployeeAmt, exemption, incomeTaxAmt, netSalary,
-           dividendGross, dividendTaxAmt, netDividend, fundingGap, finalTakeHome, totalTax, effRate };
+           dividendGross, dividendTaxAmt, netDividend, finalTakeHome, totalTax, effRate };
 }
 
 function row(label, cls, yearly) {
@@ -503,16 +594,64 @@ function row(label, cls, yearly) {
          `<td class="num">${eur1.format(hourly)}</td></tr>`;
 }
 
+let pinned;
+function snapshot(d) {
+  return {
+    Year:year.value, Revenue:money.format(d.revenue), Expenses:money.format(d.costs),
+    "Salary cost":money.format(d.salaryBucket), "Gross wage":money.format(d.gross),
+    "II pillar":pct(d.pensionRateV * 100), "Exemption used":money.format(d.exemption),
+    "Social minimum":socialMinimum.checked ? "On" : "Off",
+    "Net salary":money.format(d.netSalary), "Net dividends":money.format(d.netDividend),
+    "Take-home":money.format(d.finalTakeHome)
+  };
+}
+function compare(d) {
+  const years = Object.keys(socialBases);
+  const reference = year.value === "2025" ? "2026" : String(Number(year.value) - 1);
+  let difference = "";
+  const totals = years.map(y => {
+    const result = y === year.value ? d : calc(y);
+    if (y === reference && !result.error && !d.error) {
+      const delta = cents(d.finalTakeHome) - cents(result.finalTakeHome);
+      const change = delta ? `${money.format(Math.abs(delta) / 100)} ${delta > 0 ? "more" : "less"} than` : "the same as";
+      difference = ` (${year.value} is ${change} ${reference})`;
+    }
+    return `${y} · ${result.error ? "unfunded" : money.format(result.finalTakeHome)}`;
+  });
+  $("yearDelta").textContent = d.invalidGross
+    ? "Enter a valid gross wage to compare years." : totals.join(" / ") + difference;
+  $("pin").disabled = !pinned && !!d.error;
+  $("pin").textContent = pinned ? "Clear pinned scenario" : "Pin current scenario";
+  $("comparison").hidden = !pinned;
+  $("pinHint").hidden = !!pinned;
+  if (pinned) {
+    const current = d.error ? {} : snapshot(d);
+    $("compareRows").innerHTML = Object.keys(pinned).map(key =>
+      `<tr><td>${key}</td><td>${pinned[key]}</td><td>${current[key] ?? "—"}</td></tr>`).join("");
+  }
+}
+$("pin").addEventListener("click", () => {
+  pinned = pinned ? null : snapshot(calc());
+  render();
+});
+$("period").addEventListener("change", () => {
+  $("breakdown").dataset.period = $("period").value;
+});
+
 function render() {
   const d = calc();
 
-  // split labels
-  $("salShare").textContent = d.salPct + "%";
-  $("divShare").textContent = d.divPct + "%";
+  compare(d);
+  $("grossField").hidden = mode.value !== "gross";
+  $("shareField").hidden = mode.value === "gross";
+  $("salShare").textContent = pct(d.salPct);
+  $("divShare").textContent = pct(d.divPct);
 
   // contextual hint at the extremes of the split
   const hint = $("splitHint");
-  if (d.salPct >= 100) {
+  if (d.error || !d.billV) {
+    hint.className = "split-hint";
+  } else if (d.salPct >= 100) {
     hint.textContent = "100% salary — equivalent to a regular Estonian salary: your OÜ employs you and pays normal payroll taxes.";
     hint.className = "split-hint show";
   } else if (d.salPct <= 0) {
@@ -522,27 +661,66 @@ function render() {
     hint.className = "split-hint";
   }
 
+  const base = socialBases[year.value];
+  const historical = year.value === "2025";
+  $("exemptionRate").textContent = historical ? "Up to €7,848/yr" : "€8,400/yr";
+  $("exemptionHint").textContent = historical
+    ? "Up to €654/month. The annual allowance falls from €7,848 to zero between €14,400 and €25,200 of income. We assume gross wages and net dividends are your only income, received in 2025. Monthly figures average the annual result after filing."
+    : "€700/month (€8,400/year).";
+  $("vatRate").textContent = historical ? "22% Jan–Jun, 24% Jul–Dec" : "24%";
+  $("rateYear").textContent = year.value;
+  $("socialBase").textContent = eur.format(base) + "/mo";
+  $("minimumHint").textContent = `Minimum of ${money.format(base * R.socialTax)}/month for gross wages below ${eur.format(base)}.`;
+  try { history.replaceState(null, "", shareURL()); } catch (_) {}
+
+  const invalid = !!d.error;
+  $("budgetNote").style.display = invalid ? "block" : "none";
+  document.querySelectorAll(".headline, .table-wrap, .table-hint, .meta-line").forEach(el => {
+    el.style.display = invalid ? "none" : "";
+  });
+  $("wageNote").style.display = "none";
+  if (invalid) {
+    $("budgetNote").textContent = d.error + (d.fundingGap === undefined ? "" : " Shortfall: " + money.format(d.fundingGap) + ".");
+    for (const id of ["finalYear", "finalMonth", "effRate", "totalTax"]) $(id).textContent = "—";
+    $("rows").replaceChildren();
+    $("divFreqNote").style.display = $("vatNote").style.display = "none";
+    return;
+  }
+  if (d.salaryBucket && cents(d.gross / 12) < fullTimeWages[year.value] * 100) {
+    $("wageNote").style.display = "block";
+    $("wageNote").textContent = historical
+      ? "Gross pay is below the 2025 full-time minimum of €886/month (source 10). Check your working hours."
+      : year.value === "2026"
+      ? "Check working hours. Full-time minimum gross pay was €886/month through March and €946/month from April 2026. Part-time pay depends on hours."
+      : "Gross pay is below the agreed 2027 full-time wage of €997/month (source 9). Verify the applicable legal minimum and working hours. The €946 social tax base is separate.";
+  }
+
   // headline
   $("finalYear").textContent  = eur.format(d.finalTakeHome);
   $("finalMonth").textContent = eur.format(d.finalTakeHome / 12);
 
   // breakdown rows
   let html = "";
+  if (d.costs) {
+    html += row("Revenue excluding VAT", "lvl1", d.revenue);
+    html += row("Operating expenses", "lvl2 deduct", d.costs);
+  }
   html += row("Company funds available", "lvl1", d.billV);
 
   // salary branch
   html += row("Salary cost budget", "lvl2 bucket", d.salaryBucket);
   if (d.salaryBucket > 0) {
-    if (d.fundingGap > 0)
-      html += row("Actual salary cost incl. minimum", "lvl3", d.salaryCost);
+
     html += row("Employer social tax (33%; minimum may apply)" + fn(1), "lvl3 deduct", d.socialTaxAmt);
+    if (d.statePension)
+      html += row("Of which state II pillar (4% of gross)" + fn(3), "lvl3", d.statePension);
     html += row("Employer unemployment (0.8%)" + fn(2), "lvl3 deduct", d.unempEmployerAmt);
     html += row("Gross wage", "lvl3", d.gross);
     if (d.pensionRateV > 0)
-      html += row(`Funded pension II (${pct(d.pensionRateV * 100)})` + fn(3), "lvl3 deduct", d.pensionAmt);
+      html += row(`Employee II pillar (${pct(d.pensionRateV * 100)})` + fn(3), "lvl3 deduct", d.pensionAmt);
     html += row("Employee unemployment (1.6%)" + fn(2), "lvl3 deduct", d.unempEmployeeAmt);
     if (d.exemption > 0)
-      html += row("Basic exemption (tax-free)" + fn(4), "lvl3 credit", d.exemption);
+      html += row("Basic exemption used (reduces taxable income)" + fn(4), "lvl3", d.exemption);
     html += row("Income tax (22%)" + fn(5), "lvl3 deduct", d.incomeTaxAmt);
     html += row("Net salary", "lvl3 net", d.netSalary);
   }
@@ -556,14 +734,6 @@ function render() {
 
   html += row("Final take-home", "lvl1 total", d.finalTakeHome);
   $("rows").innerHTML = html;
-
-  const budgetNote = $("budgetNote");
-  if (d.fundingGap > 0) {
-    budgetNote.style.display = "block";
-    budgetNote.textContent = `The selected salary budget is too small to cover the annual minimum social-tax obligation. It is short by ${eur.format(d.fundingGap)}. Increase the salary share or untick the minimum only if an exception genuinely applies.`;
-  } else {
-    budgetNote.style.display = "none";
-  }
 
   // meta
   $("effRate").textContent  = pct(d.effRate);
@@ -581,24 +751,41 @@ function render() {
   // VAT note (informational, pass-through)
   const vatNote = $("vatNote");
   if (showVat.checked) {
-    const vat = d.billV * R.vat;
+    const vat = d.revenue * (historical ? (0.22 + 0.24) / 2 : 0.24);
+    const rates = historical ? "22% Jan–Jun and 24% Jul–Dec, assuming evenly earned revenue" : "24%";
     vatNote.style.display = "block";
-    vatNote.innerHTML = `<b>VAT illustration:</b> ${eur.format(d.billV)} + ${eur.format(vat)} VAT (24%)${fn(7)} = <b>${eur.format(d.billV + vat)}</b>. This applies only if the amount is a standard-rated Estonian supply by a VAT-registered business; client country alone does not determine VAT.`;
+    vatNote.innerHTML = `<b>VAT illustration:</b> ${eur.format(d.revenue)} + ${eur.format(vat)} VAT (${rates})${fn(7)} = <b>${eur.format(d.revenue + vat)}</b>. This applies only if the amount is a standard-rated Estonian supply by a VAT-registered business; client country alone does not determine VAT.`;
   } else {
     vatNote.style.display = "none";
   }
 
-  // keep the address bar in sync so it's always a shareable link
-  try { history.replaceState(null, "", shareURL()); } catch (e) {}
+
 }
 
 /* keep slider + number box in sync */
 salaryPct.addEventListener("input", () => { salaryPctNum.value = salaryPct.value; render(); });
 salaryPctNum.addEventListener("input", () => {
   let v = Math.min(100, Math.max(0, +salaryPctNum.value || 0));
-  salaryPct.value = v; render();
+  salaryPct.value = Math.round(v);
+  if (salaryPctNum.value !== "") salaryPctNum.value = salaryPct.value;
+  render();
 });
-[bill, basicEx, showVat, socialMinimum, pensionRate].forEach(el => el.addEventListener("input", render));
+salaryPctNum.addEventListener("change", () => { salaryPctNum.value = salaryPct.value; });
+mode.addEventListener("input", () => {
+  if (mode.value === "gross") {
+    const split = calc(year.value, false);
+    grossInput.value = split.error ? "" : split.affordableMonthly;
+  }
+  render();
+});
+for (const input of [bill, expenses]) {
+  input.addEventListener("change", () => {
+    input.value = amount(input);
+    render();
+  });
+}
+grossInput.addEventListener("change", render);
+[year, bill, expenses, grossInput, basicEx, showVat, socialMinimum, pensionRate].forEach(el => el.addEventListener("input", render));
 
 /* ---- shareable URL state (only non-default values are written) ---- */
 const DEFAULTS = {
@@ -611,10 +798,13 @@ const DEFAULTS = {
 };
 function buildParams() {
   const p = new URLSearchParams();
-  const bv = Math.max(0, +bill.value || 0);
+  const bv = amount(bill);
+  p.set("year", year.value);
   const sv = Math.min(100, Math.max(0, +salaryPct.value || 0));
   if (bv !== DEFAULTS.bill) p.set("bill", String(bv));
-  if (sv !== DEFAULTS.salary) p.set("salary", String(sv));
+  if (amount(expenses)) p.set("expenses", String(amount(expenses)));
+  if (mode.value === "gross") p.set("gross", grossInput.value);
+  else if (sv !== DEFAULTS.salary) p.set("salary", String(sv));
   if (basicEx.checked !== DEFAULTS.exemption) p.set("exemption", basicEx.checked ? "1" : "0");
   if (showVat.checked !== DEFAULTS.vat) p.set("vat", showVat.checked ? "1" : "0");
   if (socialMinimum.checked !== DEFAULTS.socialMinimum) p.set("social_min", socialMinimum.checked ? "1" : "0");
@@ -628,9 +818,21 @@ function shareURL() {
 }
 function readURL() {
   const p = new URLSearchParams(location.search);
-  if (p.has("bill")) { const b = parseFloat(p.get("bill")); if (isFinite(b) && b >= 0) bill.value = b; }
+  // Links generated before the year selector used 2026 rates.
+  const legacy = !p.has("year") && !p.has("expenses") && !p.has("gross") && ["bill", "salary", "exemption", "vat", "ee", "social_min", "pension_rate", "pension"].some(key => p.has(key));
+  year.value = legacy ? "2026" : Object.hasOwn(socialBases, p.get("year")) ? p.get("year") : "2027";
+  if (p.has("gross")) {
+    mode.value = "gross";
+    grossInput.value = p.get("gross").trim();
+  }
+  for (const [key, input] of [["bill", bill], ["expenses", expenses]]) {
+    if (p.has(key) && Number.isFinite(+p.get(key))) {
+      input.value = +p.get(key);
+      input.value = amount(input);
+    }
+  }
   if (p.has("salary")) {
-    let s = parseInt(p.get("salary"), 10);
+    let s = Math.round(Number(p.get("salary")));
     if (isFinite(s)) { s = Math.min(100, Math.max(0, s)); salaryPct.value = s; salaryPctNum.value = s; }
   }
   const setBool = (k, el) => { if (p.has(k)) el.checked = p.get(k) === "1"; };
@@ -644,20 +846,24 @@ function readURL() {
 
 const shareBtn = $("shareBtn");
 const shareText = $("shareText");
+let feedbackTimer;
 shareBtn.addEventListener("click", async () => {
+  let copied = false;
   const url = shareURL();
   try { history.replaceState(null, "", url); } catch (e) {}
   try {
     await navigator.clipboard.writeText(url);
+    copied = true;
   } catch (e) {
     const t = document.createElement("input");
     t.value = url; document.body.appendChild(t); t.select();
-    try { document.execCommand("copy"); } catch (_) {}
+    try { copied = document.execCommand("copy"); } catch (_) {}
     document.body.removeChild(t);
   }
-  shareText.textContent = "Link copied";
-  shareBtn.classList.add("copied");
-  setTimeout(() => { shareText.textContent = "Copy shareable link"; shareBtn.classList.remove("copied"); }, 1800);
+  clearTimeout(feedbackTimer);
+  shareText.textContent = copied ? "Link copied" : "Copy failed — copy the address manually";
+  shareBtn.classList.toggle("copied", copied);
+  feedbackTimer = setTimeout(() => { shareText.textContent = "Copy shareable link"; shareBtn.classList.remove("copied"); }, 1800);
 });
 
 readURL();

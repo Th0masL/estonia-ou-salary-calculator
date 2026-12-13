@@ -25,23 +25,28 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      # "Build": this is a single static file, so we just gather what should be
-      # published into _site/ (keeps README, .gitignore, .git etc. out of the site).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test calculator and offline UI
+        run: node --test calculator.test.cjs browser.test.cjs
+
       - name: Assemble site
         run: |
           mkdir -p _site
           cp index.html tokens.css _site/
 
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
